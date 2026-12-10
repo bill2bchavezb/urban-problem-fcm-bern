@@ -47,8 +47,8 @@ small Takagi--Sugeno rule base, and propagated through a Fuzzy Cognitive Map (FC
 concepts whose output, \term{Response urgency}, is the priority. Causal weights are obtained by
 linguistic expert elicitation, aggregation of fuzzy numbers and centroid defuzzification. During
 development we found that the mid-term version of the map ignored two of its inputs; we correct this
-by clamping the observable concepts and using the rescaled Kosko update rule. The final model uses the
-full priority scale (12--88 out of 100), makes the effect of location explicit (the same defect scores
+by clamping the observable concepts and using the rescaled Kosko update rule. All three hypotheses we
+test are supported: the final model uses the full priority scale (12--88 out of 100), makes the effect of location explicit (the same defect scores
 between 29 and 77 depending on exposure), and produces rankings that are robust to random perturbations
 of all weights (mean Spearman $\rho = 0.98$ for $\pm0.10$ noise). An interactive prototype lets users
 place reports on a map of Bern, inspect the reasoning of the map and test alternative weights.
@@ -82,20 +82,70 @@ might seem minor to others, but for my daily trip it is important'' and ``I prob
 about how reports are prioritised, as long as the city takes care of the problems''.
 \todo{Summarise the feedback received at the mid-term presentation and how it changed the project.}
 
+\paragraph{Why this is necessary.}
+Prioritisation decides which citizens wait and for how long, so it is a question of public service
+quality, not only of efficiency. A public service should be oriented to the needs of the population and
+accessible to all; in smart city terms, prioritising reports belongs to \emph{smart governance}, the
+interaction between administration and citizens \cite{giffinger2007}. Yet in practice priorities are
+set case by case, and the reasoning behind them is rarely made explicit. Research on 311-type reporting
+systems also shows that who reports, and where, is unevenly distributed across a city
+\cite{clark2013,minkoff2016,kontokosta2021}; a transparent model that makes the weight of each factor
+visible is a first step to discussing such effects openly. Finally, Bern does not publish its reports,
+so a method is needed that works with expert knowledge and open spatial data rather than with large
+labelled datasets.
+
+\paragraph{Research question and hypotheses.}
 This seminar focuses on \emph{computing with words and perceptions} \cite{zadeh1996}. Our research
-question is therefore:
+question is:
 \begin{quote}
 \textbf{RQ:} How can vague, linguistic descriptions of citizen-reported urban problems be combined with
 spatial context into a transparent and robust priority ranking for a city such as Bern?
 \end{quote}
+We answer it by designing an artefact and testing three hypotheses about it:
+\begin{description}[leftmargin=1.2cm,style=nextline]
+  \item[H1] \textbf{Linguistic inputs determine the priority.} When the linguistic assessment of a report
+        changes, its priority changes monotonically and across the whole scale.
+  \item[H2] \textbf{Location matters.} With an identical defect, a location with higher population
+        exposure, derived from open spatial data, yields a clearly higher priority.
+  \item[H3] \textbf{The ranking is robust to the weights.} Random perturbations of all expert-elicited
+        weights by up to $\pm 0.2$ leave the ranking largely unchanged (mean Spearman $\rho \ge 0.9$).
+\end{description}
+H1 states that the model listens to its words, H2 that it is an urban model, and H3 that its conclusions
+do not depend on the exact numbers chosen by experts.
+
+\paragraph{Approach.}
+We follow the design science research cycle of Vaishnavi and Kuechler \cite{kuechler2008}, used
+throughout this seminar, in five steps:
+\emph{awareness of the problem} (this section and our mid-term interviews);
+\emph{suggestion} (the objectives in Section~\ref{sec:objectives} and the idea of combining fuzzy
+linguistic assessment, spatial context and an FCM);
+\emph{development} (Section~\ref{sec:design});
+\emph{evaluation} (Sections~\ref{sec:demo} and~\ref{sec:eval}, where H1--H3 are tested); and
+\emph{conclusion} (Sections~\ref{sec:discussion} and~\ref{sec:conclusion}, including the answer to the RQ).
 Our contribution is an artefact consisting of (i) a fuzzy linguistic assessment of reports, (ii) a
 fuzzy rule base that derives population exposure from OpenStreetMap, (iii) a Fuzzy Cognitive Map with
 expert-elicited weights, and (iv) an interactive prototype. The source code is publicly available
 \cite{repo}.
 
 % ===========================================================================
-\section{Background}
+\section{Related work}
+\label{sec:related}
 % ===========================================================================
+\paragraph{Citizen reporting and urban computing.}
+Urban computing uses data generated in cities to understand and improve them \cite{zheng2014}. Citizen
+reports are a form of volunteered, participatory sensing in which people act as sensors
+\cite{goodchild2007}. Studies of 311 systems in the United States show that such channels support the
+co-production of public services, but that reporting behaviour differs between neighbourhoods and
+socio-economic groups \cite{clark2013,minkoff2016}, and that data-driven decisions built on complaint
+volumes can inherit these biases \cite{kontokosta2021}. These works analyse \emph{who} reports; they do
+not propose a transparent method to decide \emph{which} report to handle first.
+
+\paragraph{Prioritisation and multi-criteria decision making.}
+Prioritisation is commonly treated as multi-criteria decision making, for example with weighted sums or
+the Analytic Hierarchy Process \cite{saaty1980}. These methods assume that criteria contribute
+independently to the result. In our problem the criteria influence each other (severity raises safety
+risk, which raises impact), which motivates a causal model.
+
 \paragraph{Fuzzy sets and computing with words.}
 A fuzzy set assigns each element a degree of membership in $[0,1]$ instead of a binary decision
 \cite{zadeh1965,mukaidono2001}. Computing with words uses such sets to represent and reason with
@@ -111,20 +161,29 @@ and causal weights $w_{ji} \in [-1,1]$ (positive: $C_j$ increases $C_i$; negativ
 Starting from an initial state, activations are updated iteratively until they converge. FCMs are
 widely used for decision support because they are easy to explain and can be built from expert
 knowledge when data are scarce \cite{stylios2004,papageorgiou2013review}. Weights are typically elicited
-from experts as linguistic terms, aggregated and defuzzified \cite{stylios2004}.
+from experts as linguistic terms, aggregated and defuzzified \cite{stylios2004}, and update rules that
+avoid saturation, such as the rescaled Kosko rule, have been proposed \cite{papageorgiou2011}.
 
 \paragraph{Takagi--Sugeno inference.}
 In a zero-order Takagi--Sugeno system \cite{takagi1985}, each rule has a crisp consequent $z_k$. Its
 firing strength $\tau_k$ is the minimum of the memberships in its antecedent, and the output is the
 weighted average $y = \sum_k \tau_k z_k / \sum_k \tau_k$.
 
-\paragraph{Design science research.}
-We follow the design science research methodology (DSRM) of Peffers et al.\ \cite{peffers2007}:
-problem identification, definition of objectives, design and development, demonstration, evaluation
-and communication. The artefact must be evaluated for utility, quality and efficacy \cite{hevner2004}.
+\paragraph{Design science research and evaluation.}
+Design science research creates and evaluates artefacts that solve practical problems while contributing
+knowledge \cite{hevner2004,peffers2007,kuechler2008}. The artefact must be evaluated for utility, quality
+and efficacy \cite{hevner2004}. For interactive artefacts, discount usability methods, a think-aloud test
+with about five users and a heuristic evaluation against established guidelines, are an efficient
+first evaluation \cite{nielsen1993,nielsen1990}.
+
+\paragraph{Research gap.}
+We found no work that combines (i) linguistic assessment of citizen reports, (ii) open spatial context,
+and (iii) a causal, explainable model with expert-elicited weights into a priority ranking. Our artefact
+addresses this combination.
 
 % ===========================================================================
 \section{Objectives of the solution}
+\label{sec:objectives}
 % ===========================================================================
 From the problem description we derive five design objectives:
 \begin{description}[leftmargin=1.2cm,style=nextline]
@@ -142,6 +201,7 @@ From the problem description we derive five design objectives:
 
 % ===========================================================================
 \section{Design and development}
+\label{sec:design}
 % ===========================================================================
 Figure~\ref{fig:pipeline} summarises the artefact. A report is placed on the map and described with
 linguistic terms; spatial context from OpenStreetMap suggests the population exposure; the inputs are
@@ -346,6 +406,7 @@ is shared between the prototype and a Jupyter notebook used for the analyses in 
 
 % ===========================================================================
 \section{Demonstration}
+\label{sec:demo}
 % ===========================================================================
 We demonstrate the artefact with six synthetic reports located in different districts of Bern
 (Table~\ref{tab:ranking}, Figure~\ref{fig:ranking}). They are illustrative and do not correspond to real
@@ -398,15 +459,16 @@ closer look.
 \section{Evaluation}
 \label{sec:eval}
 % ===========================================================================
-In the absence of ground-truth priorities, we evaluate the artefact against the objectives with four
-analytical tests and one illustrative scenario test \cite{hevner2004}.
+In the absence of ground-truth priorities, we evaluate the artefact with four analytical tests and one
+usability test \cite{hevner2004}. Tests E1, E3 and E4 test the hypotheses H1, H2 and H3; E2 and E5 check
+further objectives. Table~\ref{tab:hypotheses} summarises the outcome.
 
-\paragraph{E1 -- Inputs actually matter (O2).}
+\paragraph{E1 -- Inputs determine the priority (H1, O2).}
 We varied severity and deterioration from $0.05$ to $0.95$ with exposure and workaround fixed at $0.5$
 (Figure~\ref{fig:v1v2}). The mid-term model returned the same priority ($62.6$) in every case, confirming
 the defect described above. The corrected model responds monotonically, from $14.4$ to $85.6$. Over all
 inputs, the corrected model spans $11.8$ (all inputs best) to $88.2$ (all inputs worst), i.e.\ it uses the
-full scale.
+full scale. \textbf{H1 is supported} for the final model; the mid-term model would have rejected it.
 
 \begin{figure}[ht]
 \centering
@@ -425,30 +487,54 @@ full scale.
 \paragraph{E2 -- Convergence (O2).}
 All scenarios converged to a fixed point in 15--25 iterations; no oscillation was observed.
 
-\paragraph{E3 -- Effect of location (O3).}
+\paragraph{E3 -- Effect of location (H2, O3).}
 We kept the same defect (severity and deterioration \term{medium}, workaround \term{low}) and varied only the
 exposure. The priority rises from $29.4$ (\term{very low} exposure) through $38.9$, $59.8$ and $72.7$ to
 $77.0$ (\term{very high}). Location alone moves the same report from \term{low} to \term{very high},
-which is the central urban-computing argument of the artefact.
+which is the central urban-computing argument of the artefact. \textbf{H2 is supported.}
 
-\paragraph{E4 -- Robustness to the weights (O4).}
+\paragraph{E4 -- Robustness to the weights (H3, O4).}
 Because the weights are judgements, we perturbed every non-zero weight independently by a uniform random
 amount in $[-\delta, +\delta]$ and re-ranked the six scenarios, 500 times per $\delta$, measuring rank
 agreement with Spearman's $\rho$ \cite{spearman1904} (Figure~\ref{fig:sens}). For $\delta = 0.10$ the mean
 $\rho$ is $0.979$ (minimum $0.829$) and the ranking is identical in 64\% of the runs; for $\delta = 0.20$
 the mean is $0.967$ (minimum $0.771$). Almost all changes are swaps between the two top reports, whose
 scores differ by only $0.2$ points; the three low-priority reports keep their rank in at least 98\% of the
-runs. The ranking therefore does not depend on the exact decimals of the weights.
+runs. The ranking therefore does not depend on the exact decimals of the weights; with a mean $\rho$ above
+the threshold of $0.9$ at both noise levels, \textbf{H3 is supported}.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X l}
+\toprule
+Hypothesis & Test & Result & Outcome\\
+\midrule
+H1 Linguistic inputs determine the priority & E1: vary severity and deterioration from 0.05 to 0.95 &
+  Priority rises monotonically from 14.4 to 85.6 (v1: constant 62.6) & supported\\
+H2 Location matters & E3: same defect, exposure from \term{very low} to \term{very high} &
+  Priority rises from 29.4 to 77.0 & supported\\
+H3 Ranking robust to weights & E4: all weights perturbed by $\pm0.10$ / $\pm0.20$, 500 runs each &
+  Mean Spearman $\rho$ = 0.979 / 0.967 & supported\\
+\bottomrule
+\end{tabularx}
+\caption{Hypotheses, the tests used to evaluate them and their outcome.}
+\label{tab:hypotheses}
+\end{table}
 
 \paragraph{E5 -- Usability (O5).}
 The prototype was used by the team to enter and compare reports, fetch OpenStreetMap context for
-locations in Bern and edit weights without programming.
-\todo{Optional but recommended: ask 5--10 people (classmates, friends) to rank the six scenarios
-independently, then report the Spearman correlation between their ranking and the model's ranking, and
-any comments on the app. Only report it if it was actually done.}
+locations in Bern and edit weights without programming. Following the discount usability approach
+\cite{nielsen1993}, the planned next step is a think-aloud test with five participants, each completing
+three tasks (enter a report, compare two locations, change a weight), and a heuristic evaluation of the
+interface against Nielsen's heuristics \cite{nielsen1990}.
+\todo{If the think-aloud test and/or heuristic evaluation are done before submission, report the number of
+participants, task success and the main problems found here, and update O5 in Table~\ref{tab:objectives}.
+Only report what was actually done.}
 
 % ===========================================================================
 \section{Discussion and limitations}
+\label{sec:discussion}
 % ===========================================================================
 Table~\ref{tab:objectives} relates each design objective to the features that implement it and to the
 evidence from the demonstration and evaluation. All five objectives are met; the evidence for O5 is the
@@ -458,7 +544,7 @@ the mid-term model also shows the value of testing an FCM beyond a few illustrat
 \begin{table}[ht]
 \centering
 \small
-\begin{tabularx}{\linewidth}{lXX}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
 \toprule
 Objective & Design features & Evidence\\
 \midrule
@@ -496,12 +582,23 @@ Several limitations remain:
 
 % ===========================================================================
 \section{Conclusion and future work}
+\label{sec:conclusion}
 % ===========================================================================
 We designed an artefact that turns vague citizen reports into a transparent and robust priority ranking
-for Bern by combining computing with words, spatial open data and a Fuzzy Cognitive Map. The answer to
-our research question is that linguistic assessments modelled as fuzzy numbers, enriched with a small
-fuzzy rule base over OpenStreetMap and propagated through an FCM with elicited weights, give rankings
-that are explainable, sensitive to location and stable under weight uncertainty. Future work should
+for Bern by combining computing with words, spatial open data and a Fuzzy Cognitive Map.
+
+\paragraph{Answer to the research question.}
+Vague, linguistic descriptions of citizen-reported problems can be combined with spatial context into a
+transparent and robust priority ranking by (1) modelling each linguistic assessment as a triangular fuzzy
+number, (2) deriving population exposure from open spatial data with a small fuzzy rule base, and
+(3) propagating these inputs through a Fuzzy Cognitive Map whose weights are elicited from experts in
+words, with the observed concepts clamped. The resulting ranking is \emph{transparent}, because every
+concept, weight and input contribution is visible; it reflects both the words (H1) and the location (H2);
+and it is \emph{robust}, because it barely changes when all weights are perturbed (H3). The answer is
+limited by synthetic scenarios, team-elicited weights and the absence of ground truth.
+
+\paragraph{Future work.}
+Future work should
 (i) elicit weights from several municipal experts, (ii) validate the ranking against real resolution
 data such as \term{Züri wie neu}, (iii) add further open data sources, e.g.\ population density or accident
 locations, and (iv) evaluate the prototype with city staff.
