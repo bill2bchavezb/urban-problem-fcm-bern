@@ -54,6 +54,9 @@ of all weights (mean Spearman $\rho = 0.98$ for $\pm0.10$ noise). An interactive
 place reports on a map of Bern, inspect the reasoning of the map and test alternative weights.
 \end{abstract}
 
+\noindent\textbf{Keywords:} computing with words; fuzzy cognitive maps; urban computing; citizen reports;
+participatory sensing; decision support; design science research.
+
 % ===========================================================================
 \section{Introduction}
 % ===========================================================================
@@ -160,6 +163,27 @@ explanation.
 \caption{Overview of the artefact.}
 \label{fig:pipeline}
 \end{figure}
+
+\subsection{Step-by-step walkthrough}
+\label{sec:walkthrough}
+For a single report, the artefact performs seven steps. Each step is detailed in the subsections that
+follow.
+\begin{enumerate}
+  \item \textbf{Locate.} The user places the report on a map of Bern and chooses its category and problem
+        type (e.g.\ \term{road maintenance} / \term{pothole}).
+  \item \textbf{Describe in words.} The problem type pre-fills severity, deterioration and workaround
+        availability with linguistic terms; the user adjusts them (\term{very low} \ldots \term{very high}).
+  \item \textbf{Add spatial context.} OpenStreetMap features around the location are evaluated by a fuzzy
+        rule base, which suggests the population exposure; the user may override it.
+  \item \textbf{Fuzzify.} Each of the four terms is mapped to its triangular fuzzy number; the centroid is the
+        activation, the $\alpha$-cut gives a low and a high reading.
+  \item \textbf{Infer.} The four inputs are clamped in the FCM, whose weights come from the expert
+        elicitation; the map is iterated until it converges.
+  \item \textbf{Score and explain.} The final activation of \term{Response urgency} gives the score (0--100),
+        its level and its plausible range; replacing each input by \term{medium} shows its contribution.
+  \item \textbf{Rank.} The report joins the priority queue, which is ordered by score and can be checked
+        for robustness by perturbing all weights.
+\end{enumerate}
 
 \subsection{Concepts of the map}
 The FCM contains eight concepts (Table~\ref{tab:concepts}). Four of them can be \emph{observed} in a report
@@ -423,11 +447,34 @@ any comments on the app. Only report it if it was actually done.}
 % ===========================================================================
 \section{Discussion and limitations}
 % ===========================================================================
-The artefact meets its objectives: words are used directly and their vagueness is visible as a range
-(O1); the map is causal and every score is explained (O2); location affects the priority through open
-data (O3); the weights follow a documented fuzzy procedure and the ranking is robust (O4); and the
-prototype can be used without programming (O5). Finding and correcting the defect of the mid-term model
-also shows the value of testing an FCM beyond a few illustrative cases.
+Table~\ref{tab:objectives} relates each design objective to the features that implement it and to the
+evidence from the demonstration and evaluation. All five objectives are met; the evidence for O5 is the
+weakest, as the prototype has so far only been used by the authors. Finding and correcting the defect of
+the mid-term model also shows the value of testing an FCM beyond a few illustrative cases.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+Objective & Design features & Evidence\\
+\midrule
+O1 Linguistic input & Five input terms as TFNs; centroid as activation; $\alpha$-cut range &
+  Every score is reported with a range (Table~\ref{tab:ranking}); wide ranges flag uncertain reports\\
+O2 Causal, transparent reasoning & FCM with eight named concepts and explicit weights; per-input
+  contributions & E1: all inputs affect the output (14--86 instead of a constant 62.6); E2: convergence in
+  15--25 iterations; worked example explains a score\\
+O3 Spatial context & OpenStreetMap features and a Takagi--Sugeno rule base for exposure &
+  E3: the same defect scores 29 to 77 depending only on exposure\\
+O4 Justified, robust weights & Linguistic elicitation, TFN aggregation, centroid; open CSV for more experts &
+  E4: mean Spearman $\rho = 0.98$ ($\pm0.10$) and $0.97$ ($\pm0.20$)\\
+O5 Usability & Web prototype with map, queue, weight editor and documentation &
+  E5: used by the authors to enter, compare and re-weight reports; no external user test yet\\
+\bottomrule
+\end{tabularx}
+\caption{Design objectives, the features that implement them and the evidence that they are met.}
+\label{tab:objectives}
+\end{table}
 
 Several limitations remain:
 \begin{itemize}
