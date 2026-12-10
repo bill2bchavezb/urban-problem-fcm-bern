@@ -5,3 +5,4 @@ __pycache__/
 !paper/figures/*.pdf
 *.zip
 !paper/report.pdf
+!slides/final_presentation.pdf
