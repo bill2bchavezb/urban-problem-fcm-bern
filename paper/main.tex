@@ -303,8 +303,11 @@ scenarios this takes 15--25 iterations. The final activation of \term{Response u
 \term{medium} $<60\le$ \term{high} $<75\le$ \term{very high}).
 
 \paragraph{Correction of the mid-term model.}
-The mid-term version used $A^{(t+1)} = 0.6\,A^{(t)} + 0.4\,f\big(3(A^{(t)}W - 0.5)\big)$ and kept only
-population exposure and workaround fixed. Since severity and deterioration have (almost) no incoming
+The mid-term version used
+\[
+A^{(t+1)} = 0.6\,A^{(t)} + 0.4\,f\big(3(A^{(t)}W - 0.5)\big)
+\]
+and kept only population exposure and workaround fixed. Since severity and deterioration have (almost) no incoming
 links, their activations decayed to the same constant for every report, so that the priority depended
 only on exposure and workaround. Moreover, residual impact and urgency received initial values as if they
 were observed. Section~\ref{sec:eval} quantifies this defect and its correction.

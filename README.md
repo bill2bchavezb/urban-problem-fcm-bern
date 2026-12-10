@@ -2,6 +2,8 @@
 
 Seminar of Urban Computing AS2026.
 
+**Scientific report (PDF):** [paper/report.pdf](paper/report.pdf) · LaTeX source in `paper/`.
+
 **Start here:** [REPORT.md](REPORT.md) explains the project, the method, the fixes and likely presentation questions.
 
 | File | What it is |
