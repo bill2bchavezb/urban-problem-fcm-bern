@@ -36,5 +36,7 @@ The sign (+/−) is in the `sign` column. The app (tab ③) also accepts an uplo
 ## Notes
 
 - Example reports are synthetic.
-- "Fetch context" uses the public Overpass API, which is sometimes overloaded (502 / timeout);
-  then just set the exposure by hand.
+- Clicking the map updates *Population exposure* at once: inside Bern the app reads an offline copy of
+  the OpenStreetMap features (`data/bern_osm.npz`, © OpenStreetMap contributors, ODbL). Refresh it with
+  `.venv/bin/python tools/build_osm_cache.py`. Outside Bern it queries the public Overpass API, which is
+  sometimes overloaded; then set the exposure by hand.

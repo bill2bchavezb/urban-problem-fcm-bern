@@ -8,7 +8,7 @@ import streamlit as st
 from streamlit_folium import st_folium
 
 import fcm_model as m
-from context import exposure_from_context, fetch_osm
+from context import exposure_from_context, get_context
 
 st.set_page_config(page_title="Urban Problem Prioritisation — Bern", layout="wide")
 
@@ -19,13 +19,22 @@ TERM_LABEL = {t: t.replace("_", " ") for t in m.INPUT_TERM_NAMES}
 INPUT_HELP = {
     "Severity": "How serious is the physical or operational defect?",
     "Deterioration": "Is the problem getting worse over time?",
-    "Population_Exposure": "How many people are exposed? Use 'Fetch context' to get a suggestion from OpenStreetMap.",
+    "Population_Exposure": "How many people are exposed? Click on the map: the location sets a suggestion from OpenStreetMap.",
     "Workaround_Availability": "Is there a safe, accessible alternative (detour, other sidewalk, other bin)? High = good alternative.",
 }
 
 @st.cache_data(show_spinner=False, ttl=24 * 3600)
 def cached_osm(lat, lon):
-    return fetch_osm(lat, lon)
+    return get_context(lat, lon)
+
+
+def load_context():
+    """Context for the current location: instant inside Bern (offline OSM copy), live query elsewhere."""
+    try:
+        ctx = cached_osm(*ss.loc)
+        ss.ctx = {"raw": ctx, "exp": exposure_from_context(ctx)}
+    except Exception as exc:  # outside Bern and the public server is busy
+        ss.ctx = {"error": str(exc)}
 
 
 # ------------------------------------------------------------------ state
@@ -105,7 +114,7 @@ with tab_report:
     left, right = st.columns([1.05, 1])
     with left:
         st.subheader("Where is the problem?")
-        st.caption("Click on the map to place the report.")
+        st.caption("Click on the map to place the report. Population exposure is updated from what is around it.")
         fmap = folium.Map(location=ss.loc, zoom_start=14, tiles="OpenStreetMap")
         folium.Marker(ss.loc, tooltip="Report location").add_to(fmap)
         folium.Circle(ss.loc, radius=200, color="#2b8cbe", fill=False, weight=1).add_to(fmap)
@@ -114,23 +123,21 @@ with tab_report:
         if out and out.get("last_clicked"):
             new = (round(out["last_clicked"]["lat"], 5), round(out["last_clicked"]["lng"], 5))
             if new != ss.loc:
-                ss.loc, ss.ctx = new, None
+                ss.loc = new
+                with st.spinner("Reading OpenStreetMap context…"):
+                    load_context()
                 st.rerun()
+        if ss.ctx is None:
+            load_context()
         st.write(f"Location: `{ss.loc[0]:.5f}, {ss.loc[1]:.5f}`")
 
-        if st.button("Fetch context from OpenStreetMap", help="Queries schools, hospitals, transit stops and street type around the point. Can take ~30 s."):
-            with st.spinner("Querying OpenStreetMap (Overpass API)…"):
-                try:
-                    ctx = cached_osm(*ss.loc)
-                    ss.ctx = {"raw": ctx, "exp": exposure_from_context(ctx)}
-                except Exception as exc:  # network / server busy
-                    ss.ctx = {"error": str(exc)}
         if ss.ctx:
             if "error" in ss.ctx:
                 st.warning(f"Could not reach OpenStreetMap ({ss.ctx['error']}). Set exposure manually.")
             else:
                 raw, exp = ss.ctx["raw"], ss.ctx["exp"]
-                st.success(f"Suggested exposure: **{TERM_LABEL[exp['term']]}** ({exp['value']:.2f})")
+                st.success(f"Suggested exposure here: **{TERM_LABEL[exp['term']]}** ({exp['value']:.2f}) — "
+                           f"applied to the slider on the right.")
                 with st.expander("Why? (fuzzy rules)"):
                     st.write(f"Schools / kindergartens / hospitals / care homes within 120 m: {len(raw['vulnerable'])}")
                     for v in raw["vulnerable"]:
@@ -138,7 +145,8 @@ with tab_report:
                     st.write(f"Transit stops within 200 m: {raw['n_stops']}")
                     st.write(f"Street types within 30 m: {', '.join(sorted(set(raw['roads']))) or 'none found'}")
                     st.table(pd.DataFrame(exp["rules"], columns=["Rule", "Firing strength"]))
-                    st.caption("Zero-order Sugeno inference: exposure = Σ strength·output / Σ strength.")
+                    st.caption("Zero-order Sugeno inference: exposure = Σ strength·output / Σ strength. "
+                               f"Source: {raw.get('source', 'OpenStreetMap')}, © OpenStreetMap contributors (ODbL).")
 
     with right:
         st.subheader("What is the problem?")

@@ -3,7 +3,9 @@ turned into a suggested Population_Exposure term with a small fuzzy rule base
 (zero-order Takagi-Sugeno: rule strength = min of memberships, output = weighted
 average of the rule consequents).
 
-Data source: OpenStreetMap via the public Overpass API (ODbL licence).
+Data source: OpenStreetMap (ODbL licence). Inside Bern the features are read from an offline copy
+(data/bern_osm.npz, built by tools/build_osm_cache.py), so a click on the map gives the context at once;
+elsewhere the public Overpass API is queried.
 """
 from __future__ import annotations
 
@@ -11,14 +13,21 @@ import json
 import time
 import urllib.parse
 import urllib.request
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
 
 from fcm_model import nearest_term
 
 OVERPASS_ENDPOINTS = [
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
     "https://overpass-api.de/api/interpreter",
-    "https://overpass-api.de/api/interpreter",  # retry once
     "https://overpass.kumi.systems/api/interpreter",
 ]
+BERN_BBOX = (46.90, 7.28, 47.00, 7.54)  # south, west, north, east: covered by the offline copy
+CACHE_FILE = Path(__file__).resolve().parent / "data" / "bern_osm.npz"
+ROAD_RADIUS_M = 30
 RADIUS_M = 200          # transit stops
 VULNERABLE_RADIUS_M = 120
 VULNERABLE = ("school", "kindergarten", "hospital", "nursing_home")
@@ -43,7 +52,7 @@ def fetch_osm(lat: float, lon: float, radius: int = RADIUS_M, timeout: int = 40)
   node(around:{radius},{lat},{lon})[railway=tram_stop];
   node(around:{radius},{lat},{lon})[public_transport=stop_position];
 )->.pt;
-way(around:30,{lat},{lon})[highway]->.roads;
+way(around:{ROAD_RADIUS_M},{lat},{lon})[highway]->.roads;
 .vul out tags center;
 .pt out tags;
 .roads out tags;
@@ -73,6 +82,47 @@ way(around:30,{lat},{lon})[highway]->.roads;
         elif "highway" in t and e["type"] == "way":
             roads.append(t["highway"])
     return {"vulnerable": sorted(set(vulnerable)), "n_stops": len(stops), "roads": roads}
+
+
+@lru_cache(maxsize=1)
+def _offline():
+    return dict(np.load(CACHE_FILE)) if CACHE_FILE.exists() else None
+
+
+def in_bern(lat: float, lon: float) -> bool:
+    s, w, n, e = BERN_BBOX
+    return s <= lat <= n and w <= lon <= e
+
+
+def _metres(lat0, xy):
+    """Local flat projection (metres) of lat/lon columns around latitude lat0."""
+    return np.column_stack([xy[:, 1] * 111_320 * np.cos(np.radians(lat0)), xy[:, 0] * 110_540])
+
+
+def fetch_osm_offline(lat: float, lon: float, radius: int = RADIUS_M) -> dict:
+    """Same result as fetch_osm, computed from the offline copy of Bern's OSM data."""
+    d = _offline()
+    p = _metres(lat, np.array([[lat, lon]]))[0]
+    dv = np.linalg.norm(_metres(lat, d["vul_xy"].astype(float)) - p, axis=1)
+    ds = np.linalg.norm(_metres(lat, d["stop_xy"].astype(float)) - p, axis=1)
+    a = _metres(lat, d["seg_xy"][:, :2].astype(float)) - p
+    b = _metres(lat, d["seg_xy"][:, 2:].astype(float)) - p
+    ab = b - a
+    t = np.clip(-(a * ab).sum(1) / np.maximum((ab * ab).sum(1), 1e-9), 0, 1)
+    dr = np.linalg.norm(a + t[:, None] * ab, axis=1)  # distance from the point to each street segment
+    return {"vulnerable": sorted(set(d["vul_label"][dv <= VULNERABLE_RADIUS_M].tolist())),
+            "n_stops": len(set(d["stop_name"][ds <= radius].tolist())),
+            "roads": d["road_types"][d["seg_type"][dr <= ROAD_RADIUS_M]].tolist(),
+            "source": f"offline OpenStreetMap copy ({str(d['timestamp'])[:10]})"}
+
+
+def get_context(lat: float, lon: float) -> dict:
+    """Offline copy inside Bern (instant), live Overpass query elsewhere."""
+    if in_bern(lat, lon) and _offline() is not None:
+        return fetch_osm_offline(lat, lon)
+    ctx = fetch_osm(lat, lon)
+    ctx["source"] = "live Overpass API"
+    return ctx
 
 
 def ramp(x: float, lo: float, hi: float) -> float:
